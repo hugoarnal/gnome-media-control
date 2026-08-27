@@ -5,6 +5,11 @@ import { MprisSource } from "resource:///org/gnome/shell/ui/mpris.js";
 export type MprisPlayer = MprisSource["players"][number];
 
 /**
+ * Found by looking in spotify-controls (https://github.com/Sonath21/spotify-controls)
+ */
+const SPOTIFY_DBUS_NAME: string = "org.mpris.MediaPlayer2.spotify";
+
+/**
  * Whether a player is worth showing. We drop sessions reporting either no
  * playable state or no metadata, as some apps (such as Chromium-based browsers)
  * keep "phantom" sessions around when nothing is playing.
@@ -76,6 +81,22 @@ export class PlayerManager extends EventEmitter<PlayerManagerSignals> {
     const players = this._source.players.filter(isPlayable);
     if (players.length === 0) {
       return null;
+    }
+
+    // Prioritize Spotify over all other apps
+    let spotifyPresent: MprisPlayer | null = null;
+
+    this._source._players.forEach((value, key) => {
+      if (key === SPOTIFY_DBUS_NAME) {
+        spotifyPresent = value;
+
+        // In a normal case, only one spotify app instance should be opened at all times.
+        return;
+      }
+    });
+
+    if (spotifyPresent !== null) {
+      return spotifyPresent;
     }
 
     const playing = players.filter((player) => player.status === "Playing");
